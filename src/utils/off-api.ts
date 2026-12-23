@@ -4,6 +4,17 @@ function getBaseUrl(config: Config): string {
 	return `https://${config.country}.openfoodfacts.org`;
 }
 
+/** Refuses endpoints that would send the request, and the user's credentials, to another host. */
+function buildUrl(config: Config, endpoint: string): URL {
+	const baseUrl = getBaseUrl(config);
+	const url = new URL(endpoint, baseUrl);
+	if (url.origin !== new URL(baseUrl).origin) {
+		throw new Error(`Endpoint must be a path on ${baseUrl}, e.g. "/api/v2/product/3017620422003.json"`);
+	}
+
+	return url;
+}
+
 async function handleApiError(response: Response): Promise<never> {
 	const errorText = await response.text();
 	throw new Error(`Open Food Facts API error: ${response.status} ${response.statusText} - ${errorText}`);
@@ -14,7 +25,7 @@ export async function offGet(
 	endpoint: string,
 	params?: Record<string, string>,
 ): Promise<unknown> {
-	const url = new URL(`${getBaseUrl(config)}${endpoint}`);
+	const url = buildUrl(config, endpoint);
 	if (params) {
 		for (const [key, value] of Object.entries(params)) {
 			url.searchParams.set(key, value);
@@ -50,7 +61,7 @@ export async function offPost(
 		password: config.password,
 	});
 
-	const response = await fetch(`${getBaseUrl(config)}${endpoint}`, {
+	const response = await fetch(buildUrl(config, endpoint).toString(), {
 		method: 'POST',
 		headers: {
 			'User-Agent': config.userAgent,
@@ -79,7 +90,7 @@ export async function offPostMultipart(
 	formData.set('user_id', config.userId);
 	formData.set('password', config.password);
 
-	const response = await fetch(`${getBaseUrl(config)}${endpoint}`, {
+	const response = await fetch(buildUrl(config, endpoint).toString(), {
 		method: 'POST',
 		headers: {
 			'User-Agent': config.userAgent,
@@ -107,7 +118,7 @@ export async function offJsonBody(
 		throw new Error('OFF_USER_ID and OFF_PASSWORD are required for write operations');
 	}
 
-	const response = await fetch(`${getBaseUrl(config)}${endpoint}`, {
+	const response = await fetch(buildUrl(config, endpoint).toString(), {
 		method,
 		headers: {
 			'User-Agent': config.userAgent,
@@ -151,7 +162,7 @@ export async function offRequest(
 
 	const formBody = new URLSearchParams(mergedBody);
 
-	const response = await fetch(`${getBaseUrl(config)}${endpoint}`, {
+	const response = await fetch(buildUrl(config, endpoint).toString(), {
 		method,
 		headers: {
 			'User-Agent': config.userAgent,
